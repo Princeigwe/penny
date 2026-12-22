@@ -24,9 +24,9 @@ Buy for me only works after a user saves a PayPal payment method, called a **vau
  
 | Method | Endpoint | What it does |
 | --- | --- | --- |
-| `POST` | `/setup-token` | Creates a PayPal vault setup token for the current user. The frontend uses it to send the user to PayPal to approve saving their payment method. |
-| `DELETE` | `/own` | Deletes the current user's saved vault token. Buy for me turns off and Penny goes back to Shop with me. |
-| `POST` | `/setup-token-exchange` | Exchanges the approved setup token for a permanent vault payment token and saves it for the user. |
+| `POST` | `/vault/setup-token` | Creates a PayPal vault setup token for the current user. The frontend uses it to send the user to PayPal to approve saving their payment method. |
+| `DELETE` | `/vault/own` | Deletes the current user's saved vault token. Buy for me turns off and Penny goes back to Shop with me. |
+| `POST` | `/vault/setup-token-exchange` | Exchanges the approved setup token for a permanent vault payment token and saves it for the user. |
  
 
 
