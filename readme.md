@@ -4,7 +4,7 @@ Not everyone wants an AI holding their wallet. Penny finds products from text or
 
 ## Penny modes
  
-Penny works in two modes. The difference is who performs the checkout. 
+Penny works in two modes. The difference is who performs the checkout.
 
 | | **Shop with me** | **Buy for me** |
 | --- | --- | --- |
