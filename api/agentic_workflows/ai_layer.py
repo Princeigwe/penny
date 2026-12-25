@@ -4,8 +4,10 @@ from database_config import SessionLocal
 
 
 from .agents.state import state_run
+from langfuse import observe
 
 
+@observe(as_type='agent')
 class AI_Layer:
   async def invoke(
     self, 
