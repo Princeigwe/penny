@@ -6,6 +6,8 @@ from typing import Optional
 from channel3_sdk import AsyncChannel3
 from dotenv import load_dotenv
 from langchain_core.tools import tool
+from langfuse import observe
+
 
 load_dotenv(override=True)
 
@@ -13,8 +15,8 @@ client = AsyncChannel3(
     api_key=os.environ.get("CHANNEL3_API_KEY")
 )
 
-
 @tool(description="product search tool with Channel3")
+@observe(as_type='tool')
 async def product_search(
 	query: str, 
 	min_price: Optional[int] = None, 
@@ -75,6 +77,7 @@ async def product_search(
 
 
 @tool(description="product image search tool with Channel3")
+@observe(as_type='tool')
 async def image_search(
   image_content: str,
   min_price: Optional[int] = None, 

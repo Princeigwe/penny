@@ -5,7 +5,7 @@ Not everyone wants an AI holding their wallet. Penny finds products from text or
 ## Penny modes
  
 Penny works in two modes. The difference is who performs the checkout.
- 
+
 | | **Shop with me** | **Buy for me** |
 | --- | --- | --- |
 | **Who checks out** | You | Penny |
@@ -24,9 +24,9 @@ Buy for me only works after a user saves a PayPal payment method, called a **vau
  
 | Method | Endpoint | What it does |
 | --- | --- | --- |
-| `POST` | `/setup-token` | Creates a PayPal vault setup token for the current user. The frontend uses it to send the user to PayPal to approve saving their payment method. |
-| `DELETE` | `/own` | Deletes the current user's saved vault token. Buy for me turns off and Penny goes back to Shop with me. |
-| `POST` | `/setup-token-exchange` | Exchanges the approved setup token for a permanent vault payment token and saves it for the user. |
+| `POST` | `/vault/setup-token` | Creates a PayPal vault setup token for the current user. The frontend uses it to send the user to PayPal to approve saving their payment method. |
+| `DELETE` | `/vault/own` | Deletes the current user's saved vault token. Buy for me turns off and Penny goes back to Shop with me. |
+| `POST` | `/vault/setup-token-exchange` | Exchanges the approved setup token for a permanent vault payment token and saves it for the user. |
  
 
 
@@ -97,6 +97,8 @@ After items are aggregated, the **auto payment decision** step checks whether th
 - A PayPal developer account with sandbox credentials
 - A Channel3 API key
 - A DeepSeek API key
+- Langfuse secret/public keys
+
 
 
 
@@ -124,14 +126,24 @@ DEEPSEEK_API_KEY=xxxxxxxx
 CHANNEL3_API_KEY=xxxxxxxx
 PAYPAL_BUSINESS_SANDBOX_CLIENT_ID=xxxxxxxx
 PAYPAL_BUSINESS_SANDBOX_SECRET_KEY=xxxxxxxx
+LANGFUSE_SECRET_KEY=xxxxxxxx
+LANGFUSE_PUBLIC_KEY=xxxxxxxx
+LANGFUSE_BASE_URL="https://cloud.langfuse.com"
 ```
  
 ### Run
  
 ```bash
-docker compose up
+docker compose up -d
+
+cd api
+python -m venv env
+source env/bin/activate
 uvicorn main:app --reload
 ```
+
+## Authentication Method
+API requests are protected, so user must authenticate with "username" and "password" fields using the form-urlencoded request body type.
 
 ## API documentation
 
