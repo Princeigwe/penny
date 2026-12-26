@@ -13,6 +13,9 @@ from typing import TYPE_CHECKING
 from .auth_tools import generate_agent_access_token
 from modules.vault_tokens.vault_token_service import agent_check_user_payment_token_exists, agent_get_user_payment_token
 
+from langfuse import observe
+
+
 # if TYPE_CHECKING:
 
 load_dotenv(override=True)
@@ -41,6 +44,7 @@ async def get_access_token():
 
 
 @tool(description="create order with PayPal Orders API")
+@observe(as_type='tool')
 async def create_order(amount: float):
   try:
     access_token = await get_access_token()
@@ -102,6 +106,7 @@ async def create_order(amount: float):
 
 
 @tool(description="capture order with PayPal Orders API")
+@observe(as_type='tool')
 async def capture_order(order_id: str):
   access_token = await get_access_token()
   if not access_token:
@@ -128,6 +133,7 @@ async def capture_order(order_id: str):
 
 
 @tool(description="Paypal vault payment token checker")
+@observe(as_type='tool')
 async def vault_payment_token_exists(user_id: str):
   access_token = await generate_agent_access_token()
   with SessionLocal() as db:
@@ -146,6 +152,7 @@ async def get_vault_payment_token(user_id: str):
 
 
 @tool(description="Auto-capture payment on auto-created order")
+@observe(as_type='tool')
 async def auto_create_order_and_capture_payment(user_id: str, amount: float):
   """This function creates an order and captures payment in one go, using the PayPal API"""
   vault_payment_token = await get_vault_payment_token(user_id)

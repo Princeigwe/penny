@@ -44,6 +44,9 @@ from ..tools.system_order_tools import settle_order
 from modules.orders.dtos.order_items_dto import OrderItemsDto
 from utils.sse_management import publish_sse
 
+from langfuse import observe
+
+
 from typing import TYPE_CHECKING
 
 # if TYPE_CHECKING:
@@ -101,6 +104,7 @@ class ConfigSchema(TypedDict):
 state_workflow = StateGraph(State, config_schema=ConfigSchema)
 
 
+@observe(as_type='agent')
 def coordinator_agent(state: State, config=ConfigSchema):
   """
   The coordinator agent is the main orchestrator of the state workflow.
@@ -126,6 +130,7 @@ def coordinator_agent(state: State, config=ConfigSchema):
   return {"query": msg, "intent": json_parsed_response["intent"]}
 
 
+@observe(as_type='agent')
 def system_enquiry_agent(state: State):
   """
   This agent is responsible for answering questions based on system functionalities
@@ -138,6 +143,7 @@ def system_enquiry_agent(state: State):
   return {"messages": [llm_response]}
 
 
+@observe(as_type='agent')
 def search_product_request_agent(state: State):
   """
   this agent is responsible for searching products on the web based on user queries, along with filters.
@@ -163,6 +169,7 @@ def search_product_request_agent(state: State):
 
 
 product_search_tool_node = ToolNode(tools=[product_search])
+@observe(as_type='agent')
 async def search_product_response_agent(state: State):
   """
   this agent is responsible for giving a response based on the query initiated by the search_product_request_agent
@@ -198,6 +205,7 @@ async def search_product_response_agent(state: State):
   return {"messages": [llm_response]}
 
 
+@observe(as_type='agent')
 def search_product_with_image_request_agent(state: State):
   """
   this agent is responsible for capturing image product content to be searched on Channel3.
@@ -229,6 +237,7 @@ def search_product_with_image_request_agent(state: State):
 
 
 image_search_tool_node = ToolNode(tools=[image_search])
+@observe(as_type='agent')
 async def search_product_with_image_response_agent(state: State):
   """
   this agent is responsible for responding with the result of product image search
@@ -275,6 +284,7 @@ async def search_product_with_image_response_agent(state: State):
 
 
 
+@observe(as_type='agent')
 def order_items_aggregate_agent(state: State):
   """
   this agent is responsible for aggregating order items from the user's messages.
@@ -301,6 +311,7 @@ def order_items_aggregate_agent(state: State):
 
 # access_token_generator_tool_node = ToolNode(tools=[generate_agent_access_token])
 vault_payment_token_checker_tool_node = ToolNode(tools=[vault_payment_token_exists])
+@observe(as_type='agent')
 async def auto_payment_decision_agent(state: State):
   """
   This agent is responsible for deciding whether to proceed with auto-payment or not.
@@ -334,6 +345,7 @@ async def auto_payment_decision_agent(state: State):
 
 
 paypal_create_order_tool_node = ToolNode(tools=[create_order])
+@observe(as_type='agent')
 async def order_create_agent(state: State):
   """
   this agent is responsible for generating link that creates a PayPal order.
@@ -389,6 +401,7 @@ async def order_create_agent(state: State):
 
 auto_order_and_payment_tool_node = ToolNode(tools=[auto_create_order_and_capture_payment])
 settle_order_tool_node = ToolNode(tools=[settle_order])
+@observe(as_type='agent')
 async def auto_capture_paypal_order_agent(state: State):
   """
   This agent is responsible for full autonomy of auto-capturing payments for paypal orders.
@@ -460,6 +473,7 @@ async def auto_capture_paypal_order_agent(state: State):
 
 
 capture_order_tool_node = ToolNode(tools=[capture_order])
+@observe(as_type='agent')
 async def manual_capture_order_agent(state: State):
   """
   This agent is responsible for manually capturing payments and settling created orders on the system's database.
@@ -552,6 +566,7 @@ state_workflow.add_node("auto_capture_paypal_order_agent", auto_capture_paypal_o
 state_workflow.add_node("manual_capture_order_agent", manual_capture_order_agent)
 state_workflow.add_node("search_product_with_image_response_agent", search_product_with_image_response_agent)
 
+@observe(as_type='agent')
 def coordinator_agent_condition(state: State):
   coordinating_intent = state["intent"]
   print("coordinator state intent", coordinating_intent)
