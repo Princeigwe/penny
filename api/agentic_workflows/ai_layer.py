@@ -1,14 +1,20 @@
 import logging
+from dotenv import load_dotenv
 from modules.messages.chat_message_service import save_message
 from database_config import SessionLocal
 
 
 from .agents.state import state_run
-from langfuse import observe
+from langfuse import observe, get_client
+
+load_dotenv(override=True)
+
+langfuse = get_client()
+langfuse.auth_check()
 
 
-@observe(as_type='agent')
 class AI_Layer:
+  @observe(as_type='agent')
   async def invoke(
     self, 
     human_msg: str, 

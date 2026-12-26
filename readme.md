@@ -97,6 +97,8 @@ After items are aggregated, the **auto payment decision** step checks whether th
 - A PayPal developer account with sandbox credentials
 - A Channel3 API key
 - A DeepSeek API key
+- Langfuse secret/public keys
+
 
 
 
@@ -124,6 +126,9 @@ DEEPSEEK_API_KEY=xxxxxxxx
 CHANNEL3_API_KEY=xxxxxxxx
 PAYPAL_BUSINESS_SANDBOX_CLIENT_ID=xxxxxxxx
 PAYPAL_BUSINESS_SANDBOX_SECRET_KEY=xxxxxxxx
+LANGFUSE_SECRET_KEY=xxxxxxxx
+LANGFUSE_PUBLIC_KEY=xxxxxxxx
+LANGFUSE_BASE_URL="https://cloud.langfuse.com"
 ```
  
 ### Run
