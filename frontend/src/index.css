@@ -1974,6 +1974,26 @@ button:disabled { cursor: wait; opacity: .72; }
   text-overflow: ellipsis;
 }
 
+.penny-product-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #edf5f0;
+  color: var(--penny-green);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-decoration: none;
+  width: fit-content;
+  transition: background 0.15s ease;
+}
+
+.penny-product-link:hover {
+  background: #dff0e5;
+}
+
 .penny-standalone-image-wrap {
   margin: 10px 0;
   max-width: 480px;

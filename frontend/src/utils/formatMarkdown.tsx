@@ -10,6 +10,7 @@ export type ParsedProduct = {
   extra?: string
   imageUrl?: string
   imageAlt?: string
+  buyUrl?: string
 }
 
 /**
@@ -75,6 +76,17 @@ export function ProductCard({ product }: { product: ParsedProduct }) {
 
           {product.extra && (
             <p className="penny-product-extra">{product.extra}</p>
+          )}
+
+          {product.buyUrl && (
+            <a
+              className="penny-product-link"
+              href={product.buyUrl}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              View offer ↗
+            </a>
           )}
         </div>
       </div>
@@ -967,7 +979,13 @@ export function formatPennyMessage(text: string): ReactNode {
         pendingProducts.length > 0 &&
         pendingProducts.every((p) => !NON_PRODUCT_REGEX.test(p.title.trim())) &&
         pendingProducts.some(
-          (p) => Boolean(p.imageUrl || (p.retailer && /\.[a-z]{2,}/i.test(p.retailer))),
+          (p) =>
+            Boolean(
+              p.imageUrl ||
+                p.buyUrl ||
+                (p.retailer && /\.[a-z]{2,}/i.test(p.retailer)) ||
+                (p.price && pendingProducts.length >= 2),
+            ),
         )
 
       if (!hasRealProduct) {
@@ -1096,6 +1114,22 @@ export function formatPennyMessage(text: string): ReactNode {
       text = text.replace(imgMatch[0], "").trim()
     }
 
+    // 1b. Markdown or bare buy/product URL
+    const mdLinkMatch = text.match(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/)
+    if (mdLinkMatch) {
+      if (!product.buyUrl) {
+        product.buyUrl = mdLinkMatch[2]
+      }
+      text = text.replace(mdLinkMatch[0], "").trim()
+    }
+    const bareUrlMatch = text.match(/(https?:\/\/[^\s)]+)/)
+    if (bareUrlMatch) {
+      if (!product.buyUrl) {
+        product.buyUrl = bareUrlMatch[1]
+      }
+      text = text.replace(bareUrlMatch[0], "").trim()
+    }
+
     // 2. Price
     const priceMatch = text.match(/(\$[\d,]+(?:\.\d{2})?)/)
     if (priceMatch && !product.price) {
@@ -1114,7 +1148,7 @@ export function formatPennyMessage(text: string): ReactNode {
     }
 
     // 5. Retailer (e.g. at snipesusa.com, jdsports.com or from fleetfeet.com)
-    const retailerMatch = text.match(/(?:\b(?:at|available at|store|from)\b:?)\s+([A-Z0-9][\w\s&'.-]{1,35}?)(?=\s*,|\s+and\b|\s*\([iI]n\s*[sS]tock|\s*;|\s*$|\s*rated|\s*—|\s*–)/i)
+    const retailerMatch = text.match(/(?:\b(?:at|available at|store|from)\b:?)\s+([A-Z0-9][\w\s&'.-]{1,35}?)(?=\s*,|\s+and\b|\s+in\b|\s+with\b|\s+for\b|\s*\([iI]n\s*[sS]tock|\s*;|\s*\.|\s*$|\s*rated|\s*—|\s*–)/i)
     if (retailerMatch && !product.retailer) {
       product.retailer = retailerMatch[1].trim().replace(/\.$/, "")
     }
@@ -1134,11 +1168,20 @@ export function formatPennyMessage(text: string): ReactNode {
       .replace(/^[—–-]\s*/, "")
       .trim()
 
-    if (product.price) extra = extra.replace(product.price, "").trim()
+    if (product.price) {
+      extra = extra
+        .replace(new RegExp(`(?:priced\\s+at|price:?|for)?\\s*${product.price.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i"), "")
+        .trim()
+    }
     if (product.retailer) {
       extra = extra.replace(new RegExp(`(?:at|available at|store:?|from:?)\\s+${product.retailer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i"), "").trim()
     }
-    extra = extra.replace(/\(?in\s*stock\)?/gi, "").replace(/;?\s*rated[^;.]*[;.]?/gi, "").replace(/^[,\s;—–-]+|[,\s;—–-]+$/g, "").trim()
+    extra = extra
+      .replace(/\(?in\s*stock\)?/gi, "")
+      .replace(/;?\s*rated[^;.]*[;.]?/gi, "")
+      .replace(/[.\s]*priced\s+at\s*$/i, "")
+      .replace(/^[,\s;—–.-]+|[,\s;—–-]+$/g, "")
+      .trim()
 
     if (brand) {
       extra = extra ? `${brand} • ${extra}` : brand
