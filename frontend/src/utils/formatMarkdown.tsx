@@ -663,17 +663,19 @@ export function PennyReceiptCard({ receipt }: { receipt: ParsedReceipt }) {
 }
 
 export function parseReceiptFromText(text: string): ParsedReceipt | null {
-  const contentLower = text.toLowerCase()
+  // Strip markdown emphasis (**bold**, __bold__) so labels like "**Total:** $159.99" parse cleanly
+  const cleanText = text.replace(/\*\*|__/g, "")
+  const contentLower = cleanText.toLowerCase()
 
-  const hasOrderSummary = /(?:\*\*|#|\b)(?:order\s+summary|order\s+details|items?\s+ordered)/i.test(text)
+  const hasOrderSummary = /(?:order\s+summary|order\s+details|items?\s+ordered|here'?s\s+the\s+summary)/i.test(cleanText)
   const hasItems =
-    /(?:item|product):\s*/i.test(text) ||
-    /[-*•]\s*[^*\n]+?\s*[—–]\s*\d+\s*[×x]/i.test(text) ||
-    /[-*•]\s*[^*\n]+?\s+-\s+\d+\s*[×x]/i.test(text)
-  const hasUnitPrice = /unit\s+price:/i.test(text) || /[×x]\s*\$[\d,]+/i.test(text)
-  const hasOrderTotal = /(?:order\s+total|total\s+amount|total\s+charged|\bTotal):\s*\$[\d,]+/i.test(text)
-  const hasPaymentDetails = /payment\s+details|amount\s+captured/i.test(text)
-  const hasPaymentSuccess = /payment\s+(?:has\s+been\s+)?captured\s+successfully/i.test(text)
+    /(?:item|product):\s*/i.test(cleanText) ||
+    /[-*•]\s*[^\n]+?\s*[—–]\s*\d+\s*[×x]/i.test(cleanText) ||
+    /[-*•]\s*[^\n]+?\s+-\s+\d+\s*[×x]/i.test(cleanText)
+  const hasUnitPrice = /unit\s+price:/i.test(cleanText) || /[×x]\s*\$[\d,]+/i.test(cleanText)
+  const hasOrderTotal = /(?:order\s+total|total\s+amount|total\s+charged|amount\s+charged|\bTotal):\s*\$[\d,]+/i.test(cleanText)
+  const hasPaymentDetails = /payment\s+details|amount\s+captured|amount\s+charged|capture\s+status/i.test(cleanText)
+  const hasPaymentSuccess = /payment\b[^\n]*?\bcaptured\s+successfully/i.test(cleanText)
 
   if (!((hasOrderSummary && (hasItems || hasUnitPrice || hasOrderTotal || hasPaymentDetails)) || hasPaymentSuccess)) {
     return null
@@ -681,7 +683,7 @@ export function parseReceiptFromText(text: string): ParsedReceipt | null {
 
   // Determine if this is an already-paid Receipt vs an unpaid Invoice
   const hasCheckoutUrl =
-    text.includes("sandbox.paypal.com") ||
+    cleanText.includes("sandbox.paypal.com") ||
     contentLower.includes("paypal.com/checkoutnow") ||
     contentLower.includes("paypal.com/checkout")
 
@@ -702,12 +704,12 @@ export function parseReceiptFromText(text: string): ParsedReceipt | null {
   // 1. Headline
   let headline = ""
   if (isReceipt) {
-    const headlineMatch = text.match(/^(?:.*?(?:payment\s+(?:has\s+been\s+)?captured\s+successfully|order\s+confirmed|payment\s+complete)[^\n]*)/im)
+    const headlineMatch = cleanText.match(/^(?:.*?(?:payment\b[^\n]*?\bcaptured\s+successfully|order\s+confirmed|payment\s+complete)[^\n]*)/im)
     if (headlineMatch) {
       headline = headlineMatch[0].replace(/[#*_]/g, "").trim()
     }
   } else {
-    const headlineMatch = text.match(/^(?:.*?(?:here\s+are\s+your\s+order\s+details|order\s+summary|order\s+prepared)[^\n]*)/im)
+    const headlineMatch = cleanText.match(/^(?:.*?(?:here\s+are\s+your\s+order\s+details|here'?s\s+your\s+order\s+summary|order\s+summary|order\s+prepared)[^\n]*)/im)
     if (headlineMatch) {
       headline = headlineMatch[0].replace(/[#*_]/g, "").trim()
     }
@@ -718,11 +720,11 @@ export function parseReceiptFromText(text: string): ParsedReceipt | null {
 
   // Pattern A: Bullet with quantity and unit price / total
   // e.g. "- Sony WH-CH730N Wireless Noise Cancelling Headphones — 1 × $129.99"
-  const bulletQtyPriceRegex = /^[-*•]\s*(?:\*\*)?([^*\n]+?)(?:\*\*)?\s*(?:[—–]|\s+-\s+)\s*(\d+)\s*[×x]\s*(\$[\d,]+(?:\.\d{2})?)/gim
+  const bulletQtyPriceRegex = /^[-*•]\s*([^\n]+?)\s*(?:[—–]|\s+-\s+)\s*(\d+)\s*[×x]\s*(\$[\d,]+(?:\.\d{2})?)/gim
   let bpm: RegExpExecArray | null
-  while ((bpm = bulletQtyPriceRegex.exec(text)) !== null) {
+  while ((bpm = bulletQtyPriceRegex.exec(cleanText)) !== null) {
     const name = bpm[1].trim()
-    if (name && !/^(?:total|order total|subtotal|total charged)/i.test(name)) {
+    if (name && !/^(?:total|order total|subtotal|total charged|amount charged)/i.test(name)) {
       items.push({
         name,
         quantity: bpm[2],
@@ -733,11 +735,11 @@ export function parseReceiptFromText(text: string): ParsedReceipt | null {
   }
 
   // Pattern B: Bullet with labeled Quantity & Unit price
-  // e.g. "- **Sony WH-CH730N Wireless Noise Cancelling Headphones** — Quantity: 1 — Unit price: $129.99"
+  // e.g. "- Sony WH-CH730N Wireless Noise Cancelling Headphones — Quantity: 1 — Unit price: $129.99"
   if (items.length === 0) {
-    const bulletLabeledRegex = /^[-*•]\s*(?:\*\*)?([^*\n]+?)(?:\*\*)?\s*(?:[—–]|\s+-\s+)\s*Quantity:\s*(\d+)\s*(?:[—–]|\s+-\s+)\s*Unit\s+price:\s*(\$[\d,]+(?:\.\d{2})?)/gim
+    const bulletLabeledRegex = /^[-*•]\s*([^\n]+?)\s*(?:[—–]|\s+-\s+)\s*Quantity:\s*(\d+)\s*(?:[—–]|\s+-\s+)\s*Unit\s+price:\s*(\$[\d,]+(?:\.\d{2})?)/gim
     let blm: RegExpExecArray | null
-    while ((blm = bulletLabeledRegex.exec(text)) !== null) {
+    while ((blm = bulletLabeledRegex.exec(cleanText)) !== null) {
       const name = blm[1].trim()
       if (name) {
         items.push({
@@ -751,23 +753,30 @@ export function parseReceiptFromText(text: string): ParsedReceipt | null {
   }
 
   // Pattern C: Key-Value block
-  // e.g. "Item: Endorphin Pro 4 Running Shoe - Men's (Saucony)\nQuantity: 1\nUnit price: $123.55"
+  // e.g. "Item: HESVAP Wired Full Size Ergonomic Mechanical Keyboard\nQuantity: 1\nUnit Price: $159.99"
+  // or "- Item: HESVAP Wired Full Size Ergonomic Mechanical Keyboard (quantity: 1)"
   if (items.length === 0) {
-    const itemRegex = /(?:[-*•]\s*)?(?:Item|Product):\s*(?:[*_]{2})?([^*\n]+?)(?:[*_]{2})?(?=\s*(?:\n|$))/gi
+    const itemRegex = /(?:^|\n)\s*(?:[-*•]\s*)?(?:Item|Product):\s*([^\n]+)/gi
     let im: RegExpExecArray | null
-    while ((im = itemRegex.exec(text)) !== null) {
-      const name = im[1].trim()
+    while ((im = itemRegex.exec(cleanText)) !== null) {
+      let name = im[1].trim()
+      let inlineQty: string | undefined
+      const inlineQtyMatch = name.match(/\s*\(\s*quantity:\s*(\d+)\s*\)$/i)
+      if (inlineQtyMatch) {
+        inlineQty = inlineQtyMatch[1]
+        name = name.slice(0, inlineQtyMatch.index).trim()
+      }
       if (name) {
-        items.push({ name })
+        items.push({ name, ...(inlineQty ? { quantity: inlineQty } : {}) })
       }
     }
 
-    const qtyMatch = text.match(/Quantity:\s*(\d+)/i)
-    const unitPriceMatch = text.match(/Unit\s+price:\s*(\$[\d,]+(?:\.\d{2})?)/i)
-    const itemTotalMatch = text.match(/(?:Order\s+total|Total\s+charged|Total):\s*(\$[\d,]+(?:\.\d{2})?)/i)
+    const qtyMatch = cleanText.match(/Quantity:\s*(\d+)/i)
+    const unitPriceMatch = cleanText.match(/Unit\s+price:\s*(\$[\d,]+(?:\.\d{2})?)/i)
+    const itemTotalMatch = cleanText.match(/(?:Order\s+total|Total\s+charged|Amount\s+charged|Total):\s*(\$[\d,]+(?:\.\d{2})?)/i)
 
     if (items.length > 0) {
-      if (qtyMatch) items[0].quantity = qtyMatch[1]
+      if (qtyMatch && !items[0].quantity) items[0].quantity = qtyMatch[1]
       if (unitPriceMatch) items[0].unitPrice = unitPriceMatch[1]
       if (itemTotalMatch) items[0].total = itemTotalMatch[1]
     }
@@ -775,15 +784,15 @@ export function parseReceiptFromText(text: string): ParsedReceipt | null {
 
   // Pattern D: Fallback bullet inside Order summary section
   if (items.length === 0) {
-    const summarySectionMatch = text.match(/(?:\*\*|#|\b)order\s+summary[:*\s]*\n+([\s\S]+?)(?=\n+\s*(?:\*\*|#|\b)payment\s+details|\n+\s*Complete\s+your\s+purchase|\n+\s*The\s+payment|\n\n|$)/i)
+    const summarySectionMatch = cleanText.match(/(?:order\s+summary|here'?s\s+the\s+summary)[:\s]*\n+([\s\S]+?)(?=\n+\s*payment\s+details|\n+\s*(?:To\s+)?[Cc]omplete\s+your\s+purchase|\n+\s*The\s+payment|\n\n|$)/i)
     if (summarySectionMatch) {
       const lines = summarySectionMatch[1].split("\n").map((l) => l.trim()).filter(Boolean)
       for (const line of lines) {
-        if (/^[-*•]\s*(?:Total|Order\s+total|Subtotal|Total\s+charged):/i.test(line)) continue
+        if (/^[-*•]\s*(?:Total|Order\s+total|Subtotal|Total\s+charged|Amount\s+charged|Payment|Capture|Shipping):/i.test(line)) continue
         const cleanLine = line.replace(/^[-*•]\s*/, "").replace(/[#*_]/g, "").trim()
         const priceInLine = cleanLine.match(/(\$[\d,]+(?:\.\d{2})?)/)
         const namePart = cleanLine.split(/\s+[—–]\s+|\s+-\s+/)[0].trim()
-        if (namePart && !/^(?:quantity|unit\s+price|order\s+total|subtotal):/i.test(namePart)) {
+        if (namePart && !/^(?:quantity|unit\s+price|order\s+total|subtotal|amount\s+charged):/i.test(namePart)) {
           items.push({
             name: namePart,
             quantity: 1,
@@ -798,11 +807,11 @@ export function parseReceiptFromText(text: string): ParsedReceipt | null {
 
   // 3. Total Amount
   const totalRegex =
-    /(?:Total\s+charged|Order\s+total|Total\s+amount|Total|Amount\s+captured|Captured\s+amount|Amount\s+collected):\s*(\$[\d,]+(?:\.\d{2})?(?:\s*[A-Z]{3})?)/i
+    /(?:Total\s+charged|Order\s+total|Total\s+amount|Amount\s+charged|Amount\s+captured|Captured\s+amount|Amount\s+collected|\bTotal):\s*(\$[\d,]+(?:\.\d{2})?(?:\s*[A-Z]{3})?)/i
   const fullCollectedRegex = /(?:The\s+full|Full)\s+(\$[\d,]+(?:\.\d{2})?)\s+was\s+collected/i
 
-  const totalMatch = text.match(totalRegex)
-  const fullCollectedMatch = text.match(fullCollectedRegex)
+  const totalMatch = cleanText.match(totalRegex)
+  const fullCollectedMatch = cleanText.match(fullCollectedRegex)
 
   const totalAmount =
     totalMatch?.[1]?.replace(/\s*USD$/i, "").trim() ||
@@ -811,20 +820,26 @@ export function parseReceiptFromText(text: string): ParsedReceipt | null {
     items[0]?.unitPrice ||
     "$0.00"
 
+  if (items.length > 0 && !items[0].total && totalAmount !== "$0.00") {
+    items[0].total = totalAmount
+  }
+
   // 4. Payment Details (ONLY for Receipt!)
   let paymentDetails: ParsedReceipt["paymentDetails"] = { status: isReceipt ? "Completed" : "Payment Required" }
   if (isReceipt) {
-    const statusMatch = text.match(/Status:\s*([A-Za-z]+)/i)
-    const capMatch = text.match(/Amount\s+captured:\s*(\$[\d,]+(?:\.\d{2})?(?:\s*[A-Z]{3})?)/i)
+    const statusMatch = cleanText.match(/(?:Capture\s+)?Status:\s*([A-Za-z]+)/i)
+    const capMatch = cleanText.match(/(?:Amount\s+captured|Amount\s+charged):\s*(\$[\d,]+(?:\.\d{2})?(?:\s*[A-Z]{3})?)/i)
     const feeMatch =
-      text.match(/(?:PayPal\s+(?:processing\s+)?fee|Fee):\s*(\$[\d,]+(?:\.\d{2})?(?:\s*[-—]\s*[A-Z]{3})?)/i) ||
-      text.match(/PayPal\s+fee\s+is\s+(\$[\d,]+(?:\.\d{2})?)/i)
+      cleanText.match(/(?:PayPal\s+(?:processing\s+)?fee|Fee):\s*(\$[\d,]+(?:\.\d{2})?(?:\s*[-—]\s*[A-Z]{3})?)/i) ||
+      cleanText.match(/PayPal\s+fee\s+(?:is|of)\s+(\$[\d,]+(?:\.\d{2})?)/i)
 
     const netMatch =
-      text.match(/Net\s+amount(?:\s+received)?:\s*(\$[\d,]+(?:\.\d{2})?(?:\s*[-—]\s*[A-Z]{3})?)/i) ||
-      text.match(/amount\s+you'?ll\s+receive(?:\s+after\s+the\s+PayPal\s+processing\s+fee)?\s+is\s+(\$[\d,]+(?:\.\d{2})?)/i)
+      cleanText.match(/Net\s+amount(?:\s+received)?:\s*(\$[\d,]+(?:\.\d{2})?(?:\s*[-—]\s*[A-Z]{3})?)/i) ||
+      cleanText.match(/(?:net\s+amount\s+of|amount\s+you'?ll\s+receive(?:\s+after\s+the\s+PayPal\s+processing\s+fee)?\s+is)\s+(\$[\d,]+(?:\.\d{2})?)/i)
 
-    const protMatch = text.match(/Seller\s+protection:\s*([^•\n]+)/i)
+    const protMatch =
+      cleanText.match(/Seller\s+protection:\s*([^•\n]+)/i) ||
+      cleanText.match(/(PayPal'?s\s+seller\s+protection\s+applies[^\n.]*)/i)
 
     let fee = feeMatch ? feeMatch[1].replace(/\s*[-—]\s*USD$/i, "").trim() : undefined
     const netAmount = netMatch ? netMatch[1].replace(/\s*[-—]\s*USD$/i, "").trim() : undefined
@@ -850,10 +865,10 @@ export function parseReceiptFromText(text: string): ParsedReceipt | null {
   // 5. Shipping
   let shipping: ParsedReceipt["shipping"] = undefined
   const shipMatch =
-    text.match(/(?:\*?Shipping\s+to\*?[:\s*]*)([^•\n]+(?:•\s*[^•\n]+)*)/i) ||
-    text.match(/Shipping\s+to:\s*([^\n]+)/i)
+    cleanText.match(/(?:\*?Shipping\s+to\*?[:\s*]*)([^•\n]+(?:•\s*[^•\n]+)*)/i) ||
+    cleanText.match(/Shipping\s+to:\s*([^\n]+)/i)
 
-  const paidViaMatch = text.match(/Paid\s+via\s+PayPal\s*\(([^)]+)\)/i)
+  const paidViaMatch = cleanText.match(/Paid\s+via\s+PayPal\s*\(([^)]+)\)/i)
 
   if (shipMatch) {
     const rawSegments = shipMatch[1]
@@ -880,7 +895,7 @@ export function parseReceiptFromText(text: string): ParsedReceipt | null {
 
   // 6. Notes
   let notes = ""
-  const noteMatch = text.match(/(?:The payment was made through PayPal[^\n]*|No further action is needed[^\n]*|If you have questions[^\n]*|The payment was processed as a final capture[^\n]*)/i)
+  const noteMatch = cleanText.match(/(?:The payment was made through PayPal[^\n]*|No further action is needed[^\n]*|If you have questions[^\n]*|The payment was processed as a final capture[^\n]*)/i)
   if (noteMatch) {
     notes = noteMatch[0].replace(/^[•\s*-]+/, "").trim()
   }
