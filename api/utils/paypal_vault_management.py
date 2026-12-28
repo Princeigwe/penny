@@ -5,7 +5,7 @@ import os
 from dotenv import load_dotenv
 import requests
 import uuid
-from .symmetric_encryption import encrypt_data
+from .symmetric_encryption import encrypt_data, decrypt_data
 from fastapi import HTTPException, status
 
 load_dotenv(override=True)
@@ -138,9 +138,11 @@ async def delete_paypal_vault_payment_token(vault_payment_token_id: str):
     access_token = await get_access_token()
     if not access_token:
       return None
-    
+
+    decrypted_vault_token = decrypt_data(vault_payment_token_id)
     response = requests.delete(
-      url=f"{PAYPAL_SANDBOX_API_BASE_URL}/v3/vault/payment-tokens/{vault_payment_token_id}",
+      # url=f"{PAYPAL_SANDBOX_API_BASE_URL}/v3/vault/payment-tokens/{vault_payment_token_id}",
+      url=f"{PAYPAL_SANDBOX_API_BASE_URL}/v3/vault/payment-tokens/{decrypted_vault_token}",
       headers={
         "Authorization": f"Bearer {access_token}",
         "PayPal-Request-Id": str(uuid.uuid4()),
