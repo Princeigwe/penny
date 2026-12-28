@@ -584,30 +584,35 @@ def coordinator_agent_condition(state: State):
     return "order_items_aggregate_agent"
 
 
-
-
 def autonomous_payment_condition(state: State):
-  # converting state["paypal_vault_payment_token_exists"] to boolean in case it is a string
   raw = state.get("paypal_vault_payment_token_exists", False)
   if isinstance(raw, str):
     token_exists = raw.strip().lower() == "true"
   else:
     token_exists = bool(raw)
 
-  # logging.info(f"Agentic Workflow: State Graph: vault token exists = {token_exists!r} (raw={raw!r})")
+  logging.info(f"Agentic Workflow: State Graph: vault token exists = {token_exists!r} (raw={raw!r}), order_id={state.get('order_id')!r}")
 
-  if token_exists:
-    return "auto_capture_paypal_order_agent"
-  return "order_create_agent"
+  if token_exists and state.get("order_id"):
+    return "auto_capture_paypal_order_agent"   # Buy for me
+  return END   
 
-  # paypal_vault_payment_token_exists = state["paypal_vault_payment_token_exists"]
-  # print("paypal_vault_payment_token_exists...", paypal_vault_payment_token_exists)
-  # if paypal_vault_payment_token_exists == True:
-  #   logging.info("Agentic Workflow: State Graph: autonomous payment condition met, proceeding to auto_capture_paypal_order_agent")
-  #   return "auto_capture_paypal_order_agent"
-  # else:
-  #   logging.info("Agentic Workflow: State Graph: autonomous payment condition not met, proceeding to order_create_agent")
-  #   return "order_create_agent"
+
+#TODO: uncomment this if debug test does not work
+# def autonomous_payment_condition(state: State):
+#   # converting state["paypal_vault_payment_token_exists"] to boolean in case it is a string
+#   raw = state.get("paypal_vault_payment_token_exists", False)
+#   if isinstance(raw, str):
+#     token_exists = raw.strip().lower() == "true"
+#   else:
+#     token_exists = bool(raw)
+# 
+#   # logging.info(f"Agentic Workflow: State Graph: vault token exists = {token_exists!r} (raw={raw!r})")
+# 
+#   if token_exists:
+#     return "auto_capture_paypal_order_agent"
+#   return "order_create_agent"
+
 
 
 state_workflow.add_edge(START, "coordinator_agent")
@@ -618,13 +623,17 @@ state_workflow.add_edge("search_product_response_agent", END)
 state_workflow.add_edge("search_product_with_image_request_agent", "search_product_with_image_response_agent")
 state_workflow.add_edge("search_product_with_image_response_agent", END)
 
-# state_workflow.add_edge("order_items_aggregate_agent", "order_create_agent")
-# state_workflow.add_edge("order_create_agent", END)
-state_workflow.add_edge("order_items_aggregate_agent", "auto_payment_decision_agent")
-state_workflow.add_conditional_edges("auto_payment_decision_agent", autonomous_payment_condition)
+
+state_workflow.add_edge("auto_payment_decision_agent", "order_create_agent")   # always create the order first
+state_workflow.add_conditional_edges("order_create_agent", autonomous_payment_condition)
 state_workflow.add_edge("auto_capture_paypal_order_agent", END)
-state_workflow.add_edge("order_create_agent", END)
-state_workflow.add_edge("manual_capture_order_agent", END)
+
+#TODO: uncomment this if debug test does not work
+# state_workflow.add_edge("order_items_aggregate_agent", "auto_payment_decision_agent")
+# state_workflow.add_conditional_edges("auto_payment_decision_agent", autonomous_payment_condition)
+# state_workflow.add_edge("auto_capture_paypal_order_agent", END)
+# state_workflow.add_edge("order_create_agent", END)
+# state_workflow.add_edge("manual_capture_order_agent", END)
 
 
 
